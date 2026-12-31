@@ -1,0 +1,420 @@
+import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  HeartConfettiCanvas,
+  HeartConfettiHandle,
+  MiniTulipIcon,
+  PixelHeartInline,
+  PixelTulip,
+} from './components/PixelArt';
+
+type WindowState = 'open' | 'minimized' | 'closed';
+
+const NO_MESSAGES = [
+  'No',
+  'Are you sure?',
+  'Think again!',
+  'Wrong button!',
+  'Nice try!',
+  'Nope :p',
+  'Try Yes!',
+];
+
+const DODGE_HINTS = [
+  '',
+  'The No button got shy...',
+  'Careful, it runs fast.',
+  'Only one right answer here.',
+  'You really tried that again?',
+  'It refuses to be clicked.',
+  'Okay fine, press Yes already.',
+];
+
+export default function App() {
+  const [windowState, setWindowState] = useState<WindowState>('open');
+  const [accepted, setAccepted] = useState(false);
+  const [noClicks, setNoClicks] = useState(0);
+  const [noPos, setNoPos] = useState<{ x: number; y: number } | null>(null);
+  const [pendingDodge, setPendingDodge] = useState(false);
+
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const tulipWrapRef = useRef<HTMLDivElement | null>(null);
+  const yesBtnRef = useRef<HTMLButtonElement | null>(null);
+  const noBtnRef = useRef<HTMLButtonElement | null>(null);
+  const confettiRef = useRef<HeartConfettiHandle | null>(null);
+
+  const fireHeartBurst = useCallback((count = 46) => {
+    const el = tulipWrapRef.current;
+    if (el) {
+      const rect = el.getBoundingClientRect();
+      confettiRef.current?.burst(
+        rect.left + rect.width / 2,
+        rect.top + rect.height * 0.36,
+        count
+      );
+    } else {
+      confettiRef.current?.burst(
+        window.innerWidth / 2,
+        window.innerHeight * 0.4,
+        count
+      );
+    }
+  }, []);
+
+  const pickSafeNoPosition = useCallback(() => {
+    const body = bodyRef.current;
+    const noBtn = noBtnRef.current;
+    if (!body || !noBtn) return null;
+
+    const bodyRect = body.getBoundingClientRect();
+    const btnRect = noBtn.getBoundingClientRect();
+    const yesRect = yesBtnRef.current?.getBoundingClientRect() ?? null;
+    const tulipRect = tulipWrapRef.current?.getBoundingClientRect() ?? null;
+
+    const pad = 12;
+    const btnW = btnRect.width;
+    const btnH = btnRect.height;
+
+    const minX = pad;
+    const maxX = Math.max(pad, bodyRect.width - btnW - pad);
+    const minY = pad;
+    const maxY = Math.max(pad, bodyRect.height - btnH - pad);
+
+    const overlaps = (
+      ax: number,
+      ay: number,
+      aw: number,
+      ah: number,
+      rect: DOMRect | null,
+      margin: number
+    ) => {
+      if (!rect) return false;
+      const bx = rect.left - bodyRect.left - margin;
+      const by = rect.top - bodyRect.top - margin;
+      const bw = rect.width + margin * 2;
+      const bh = rect.height + margin * 2;
+      return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+    };
+
+    const prevX = noPos?.x ?? btnRect.left - bodyRect.left;
+    const prevY = noPos?.y ?? btnRect.top - bodyRect.top;
+
+    let best: { x: number; y: number } | null = null;
+    let bestScore = -1;
+
+    for (let i = 0; i < 42; i++) {
+      const cx = minX + Math.random() * (maxX - minX);
+      const cy = minY + Math.random() * (maxY - minY);
+
+      const hitsYes = overlaps(cx, cy, btnW, btnH, yesRect, 10);
+      const hitsTulip = overlaps(cx, cy, btnW, btnH, tulipRect, 4);
+      const dist = Math.hypot(cx - prevX, cy - prevY);
+
+      // Strongly prefer spots that avoid Yes, avoid the tulip face, and actually jump far
+      let score = dist;
+      if (hitsYes) score -= 500;
+      if (hitsTulip) score -= 220;
+
+      if (score > bestScore) {
+        bestScore = score;
+        best = { x: Math.round(cx), y: Math.round(cy) };
+      }
+      if (!hitsYes && !hitsTulip && dist > 90) {
+        return { x: Math.round(cx), y: Math.round(cy) };
+      }
+    }
+
+    return best ?? { x: Math.round(minX), y: Math.round(minY) };
+  }, [noPos]);
+
+  // After the No label changes and updates width, calculate a non-clipping random spot
+  useLayoutEffect(() => {
+    if (!pendingDodge) return;
+    const next = pickSafeNoPosition();
+    if (next) {
+      setNoPos(next);
+    }
+    setPendingDodge(false);
+  }, [pendingDodge, noClicks, pickSafeNoPosition]);
+
+  // Keep the dodging No button safely inside the window on resize / orientation change
+  useEffect(() => {
+    const clampOnResize = () => {
+      if (!noPos || !bodyRef.current || !noBtnRef.current) return;
+      const bodyRect = bodyRef.current.getBoundingClientRect();
+      const btnRect = noBtnRef.current.getBoundingClientRect();
+      const pad = 12;
+      const maxX = Math.max(pad, bodyRect.width - btnRect.width - pad);
+      const maxY = Math.max(pad, bodyRect.height - btnRect.height - pad);
+      const clampedX = Math.min(Math.max(pad, noPos.x), maxX);
+      const clampedY = Math.min(Math.max(pad, noPos.y), maxY);
+      if (clampedX !== noPos.x || clampedY !== noPos.y) {
+        setNoPos({ x: Math.round(clampedX), y: Math.round(clampedY) });
+      }
+    };
+    window.addEventListener('resize', clampOnResize);
+    return () => window.removeEventListener('resize', clampOnResize);
+  }, [noPos]);
+
+  const handleNo = () => {
+    setNoClicks((c) => c + 1);
+    setPendingDodge(true);
+  };
+
+  const handleYes = () => {
+    setAccepted(true);
+    setNoPos(null);
+    fireHeartBurst(56);
+    window.setTimeout(() => {
+      fireHeartBurst(28);
+    }, 280);
+  };
+
+  const handleTulipTap = () => {
+    fireHeartBurst(accepted ? 32 : 14);
+  };
+
+  const handleReplay = () => {
+    setAccepted(false);
+    setNoClicks(0);
+    setNoPos(null);
+    setPendingDodge(false);
+  };
+
+  const noLabel =
+    noClicks === 0
+      ? NO_MESSAGES[0]
+      : NO_MESSAGES[1 + ((noClicks - 1) % (NO_MESSAGES.length - 1))];
+
+  const hintText =
+    noClicks === 0
+      ? ''
+      : DODGE_HINTS[Math.min(noClicks, DODGE_HINTS.length - 1)];
+
+  const yesScale = Math.min(1 + noClicks * 0.03, 1.12);
+
+  return (
+    <main className="pastel-grid-bg relative flex h-[100dvh] w-full flex-col items-center justify-center overflow-hidden p-4 select-none">
+      {/* Pixel heart confetti canvas */}
+      <HeartConfettiCanvas ref={confettiRef} />
+
+      {/* Closed state: cute reopenable desktop shortcut */}
+      {windowState === 'closed' && (
+        <button
+          type="button"
+          onClick={() => setWindowState('open')}
+          className="animate-window-pop flex flex-col items-center gap-3 p-4 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2e1f27]"
+          style={{
+            touchAction: 'manipulation',
+            WebkitTapHighlightColor: 'transparent',
+          }}
+        >
+          <span className="pixel-window flex h-24 w-24 items-center justify-center bg-[#faf8f5]">
+            <MiniTulipIcon className="w-14 h-14" />
+          </span>
+          <span className="font-pixel text-[12px] tracking-tight text-[#2e1f27] bg-[#fff5f7] px-2 py-1 border-2 border-[#2e1f27]">
+            tulip.exe
+          </span>
+          <span className="font-vt text-[20px] text-[#6d505d]">
+            tap to reopen
+          </span>
+        </button>
+      )}
+
+      {/* Open retro flat-exe window */}
+      {windowState === 'open' && (
+        <section
+          aria-label="tulip.exe interactive mini-app"
+          className="pixel-window animate-window-pop flex w-full max-w-[380px] flex-col bg-[#faf8f5]"
+        >
+          {/* Classic minimalist title bar */}
+          <header className="flex h-[48px] shrink-0 items-center justify-between border-b-[3px] border-[#2e1f27] bg-[#ffd6e0] px-2.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <MiniTulipIcon className="w-5 h-5" />
+              <span className="font-pixel text-[12px] leading-none text-[#2e1f27] whitespace-nowrap truncate">
+                tulip.exe
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                aria-label="Minimize window"
+                onClick={() => setWindowState('minimized')}
+                className="pixel-ctrl flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center bg-[#faf8f5] hover:bg-[#fff0f4] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2e1f27]"
+              >
+                <span
+                  aria-hidden="true"
+                  className="block h-[3px] w-[12px] translate-y-[4px] bg-[#2e1f27]"
+                />
+              </button>
+              <button
+                type="button"
+                aria-label="Close window"
+                onClick={() => setWindowState('closed')}
+                className="pixel-ctrl flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center bg-[#faf8f5] hover:bg-[#ff9eb5] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2e1f27]"
+              >
+                <svg
+                  viewBox="0 0 7 7"
+                  className="pixel-art h-3.5 w-3.5"
+                  shapeRendering="crispEdges"
+                  aria-hidden="true"
+                >
+                  <rect x="0" y="0" width="1" height="1" fill="#2e1f27" />
+                  <rect x="1" y="1" width="1" height="1" fill="#2e1f27" />
+                  <rect x="2" y="2" width="1" height="1" fill="#2e1f27" />
+                  <rect x="3" y="3" width="1" height="1" fill="#2e1f27" />
+                  <rect x="4" y="4" width="1" height="1" fill="#2e1f27" />
+                  <rect x="5" y="5" width="1" height="1" fill="#2e1f27" />
+                  <rect x="6" y="6" width="1" height="1" fill="#2e1f27" />
+                  <rect x="6" y="0" width="1" height="1" fill="#2e1f27" />
+                  <rect x="5" y="1" width="1" height="1" fill="#2e1f27" />
+                  <rect x="4" y="2" width="1" height="1" fill="#2e1f27" />
+                  <rect x="2" y="4" width="1" height="1" fill="#2e1f27" />
+                  <rect x="1" y="5" width="1" height="1" fill="#2e1f27" />
+                  <rect x="0" y="6" width="1" height="1" fill="#2e1f27" />
+                </svg>
+              </button>
+            </div>
+          </header>
+
+          {/* Main window body */}
+          <div
+            ref={bodyRef}
+            className="relative flex min-h-[420px] sm:min-h-[462px] flex-col items-center justify-between px-5 pt-5 pb-6 overflow-hidden"
+          >
+            {/* Subtle retro inner corner notches */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-2 left-2 h-1.5 w-1.5 bg-[#ebd2da]"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-2 right-2 h-1.5 w-1.5 bg-[#ebd2da]"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-2 left-2 h-1.5 w-1.5 bg-[#ebd2da]"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-2 right-2 h-1.5 w-1.5 bg-[#ebd2da]"
+            />
+
+            {/* 1. Pixel Tulip Bouquet Display */}
+            <div ref={tulipWrapRef} className="relative z-10 flex items-center justify-center">
+              <PixelTulip happy={accepted} onTap={handleTulipTap} />
+            </div>
+
+            {/* 2. Message Text */}
+            <div className="relative z-10 mt-3 mb-5 flex flex-col items-center text-center">
+              {!accepted ? (
+                <>
+                  <h1 className="font-pixel text-[15px] sm:text-[17px] leading-[1.65] text-[#2e1f27] [text-wrap:balance]">
+                    Can I be your bf?
+                  </h1>
+                  <p className="font-vt text-[21px] leading-tight text-[#785967] min-h-[26px] mt-1.5">
+                    {hintText}
+                  </p>
+                </>
+              ) : (
+                <div className="animate-msg-pop flex flex-col items-center gap-2.5">
+                  <h1 className="font-pixel text-[15px] sm:text-[17px] leading-[1.7] text-[#c72c52] [text-wrap:balance]">
+                    Yay! Best decision ever!{' '}
+                    <PixelHeartInline className="w-[18px] h-[18px] -translate-y-[2px]" />
+                  </h1>
+                  <p className="font-vt text-[23px] leading-snug text-[#604451]">
+                    tap the bouquet for more hearts
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* 3. Interactive Buttons (hidden when accepted) */}
+            {!accepted ? (
+              <div className="relative z-20 flex min-h-[54px] w-full items-center justify-center gap-3.5">
+                <button
+                  ref={yesBtnRef}
+                  type="button"
+                  onClick={handleYes}
+                  style={{ '--yes-scale': yesScale } as CSSProperties}
+                  className="pixel-btn pixel-btn-yes font-pixel min-h-[48px] min-w-[116px] px-5 py-3 text-[13px] leading-none text-[#1e3520] whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2e1f27]"
+                >
+                  Yes
+                </button>
+
+                {/* Placeholder keeps Yes centered cleanly once No jumps out of flow */}
+                {noPos === null && (
+                  <button
+                    ref={noBtnRef}
+                    type="button"
+                    onClick={handleNo}
+                    className="pixel-btn pixel-btn-no font-pixel min-h-[48px] min-w-[116px] px-5 py-3 text-[13px] leading-none text-[#4d3540] whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2e1f27]"
+                  >
+                    {noLabel}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="relative z-10 flex min-h-[54px] items-center justify-center">
+                <button
+                  type="button"
+                  onClick={handleReplay}
+                  className="font-vt text-[22px] text-[#785967] underline underline-offset-4 decoration-2 hover:text-[#2e1f27] min-h-[44px] px-4 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2e1f27]"
+                  style={{
+                    touchAction: 'manipulation',
+                    WebkitTapHighlightColor: 'transparent',
+                  }}
+                >
+                  ask again
+                </button>
+              </div>
+            )}
+
+            {/* Escaped floating No button constrained inside window body */}
+            {!accepted && noPos !== null && (
+              <button
+                ref={noBtnRef}
+                type="button"
+                onClick={handleNo}
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  top: 0,
+                  transform: `translate3d(${noPos.x}px, ${noPos.y}px, 0)`,
+                  transition: 'transform 160ms cubic-bezier(0.16, 1, 0.3, 1)',
+                  zIndex: 30,
+                }}
+                className="pixel-btn pixel-btn-no font-pixel min-h-[48px] px-4 py-3 text-[11px] sm:text-[12px] leading-none text-[#4d3540] whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2e1f27]"
+              >
+                {noLabel}
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* Minimized state: flat taskbar button to restore */}
+      {windowState === 'minimized' && (
+        <div className="fixed inset-x-0 bottom-6 flex justify-center px-4">
+          <button
+            type="button"
+            onClick={() => setWindowState('open')}
+            className="pixel-window animate-window-pop flex min-h-[52px] items-center gap-3 bg-[#ffd6e0] px-5 py-2.5 cursor-pointer hover:bg-[#ffc6d5] active:translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2e1f27]"
+            style={{
+              touchAction: 'manipulation',
+              WebkitTapHighlightColor: 'transparent',
+            }}
+          >
+            <MiniTulipIcon className="w-6 h-6" />
+            <span className="font-pixel text-[12px] text-[#2e1f27] whitespace-nowrap">
+              tulip.exe
+            </span>
+            <span className="font-vt text-[20px] text-[#5c3f4c] whitespace-nowrap">
+              restore
+            </span>
+          </button>
+        </div>
+      )}
+    </main>
+  );
+}

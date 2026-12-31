@@ -1,0 +1,6 @@
+{
+  "name": "tulip.exe",
+  "description": "A cozy, mobile-first pixel-art mini-app with an animated blooming tulip and a playful question.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
