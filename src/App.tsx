@@ -5,6 +5,9 @@ import {
   MiniTulipIcon,
   PixelHeartInline,
   PixelTulip,
+  SleepingTabbyCat,
+  StandingTabbyCat,
+  TulipRainBackdrop,
 } from './components/PixelArt';
 
 type WindowState = 'open' | 'minimized' | 'closed';
@@ -173,6 +176,10 @@ export default function App() {
     fireHeartBurst(accepted ? 32 : 14);
   };
 
+  const handleCatTap = (x: number, y: number, count = 8) => {
+    confettiRef.current?.burst(x, y, count);
+  };
+
   const handleReplay = () => {
     setAccepted(false);
     setNoClicks(0);
@@ -194,6 +201,9 @@ export default function App() {
 
   return (
     <main className="pastel-grid-bg relative flex h-[100dvh] w-full flex-col items-center justify-center overflow-hidden p-4 select-none">
+      {/* Gentle falling pixel tulip raindrop background */}
+      <TulipRainBackdrop happy={accepted} />
+
       {/* Pixel heart confetti canvas */}
       <HeartConfettiCanvas ref={confettiRef} />
 
@@ -202,7 +212,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => setWindowState('open')}
-          className="animate-window-pop flex flex-col items-center gap-3 p-4 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2e1f27]"
+          className="relative z-10 animate-window-pop flex flex-col items-center gap-3 p-4 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2e1f27]"
           style={{
             touchAction: 'manipulation',
             WebkitTapHighlightColor: 'transparent',
@@ -211,10 +221,10 @@ export default function App() {
           <span className="pixel-window flex h-24 w-24 items-center justify-center bg-[#faf8f5]">
             <MiniTulipIcon className="w-14 h-14" />
           </span>
-          <span className="font-pixel text-[12px] tracking-tight text-[#2e1f27] bg-[#fff5f7] px-2 py-1 border-2 border-[#2e1f27]">
+          <span className="font-script text-[21px] leading-none text-[#2e1f27] bg-[#fff5f7] px-3 py-1.5 border-2 border-[#2e1f27]">
             tulip.exe
           </span>
-          <span className="font-vt text-[20px] text-[#6d505d]">
+          <span className="font-script text-[18px] leading-none text-[#6d505d]">
             tap to reopen
           </span>
         </button>
@@ -224,13 +234,13 @@ export default function App() {
       {windowState === 'open' && (
         <section
           aria-label="tulip.exe interactive mini-app"
-          className="pixel-window animate-window-pop flex w-full max-w-[380px] flex-col bg-[#faf8f5]"
+          className="relative z-10 pixel-window animate-window-pop flex w-full max-w-[380px] flex-col bg-[#faf8f5]"
         >
           {/* Classic minimalist title bar */}
           <header className="flex h-[48px] shrink-0 items-center justify-between border-b-[3px] border-[#2e1f27] bg-[#ffd6e0] px-2.5">
             <div className="flex items-center gap-2 min-w-0">
               <MiniTulipIcon className="w-5 h-5" />
-              <span className="font-pixel text-[12px] leading-none text-[#2e1f27] whitespace-nowrap truncate">
+              <span className="font-script text-[22px] leading-none text-[#2e1f27] whitespace-nowrap truncate pt-0.5">
                 tulip.exe
               </span>
             </div>
@@ -300,29 +310,62 @@ export default function App() {
               className="pointer-events-none absolute bottom-2 right-2 h-1.5 w-1.5 bg-[#ebd2da]"
             />
 
-            {/* 1. Pixel Tulip Bouquet Display */}
-            <div ref={tulipWrapRef} className="relative z-10 flex items-center justify-center">
-              <PixelTulip happy={accepted} onTap={handleTulipTap} />
+            {/* 1. Pixel Tulip Bouquet flanked snugly by two animated orange tabby cats */}
+            <div className="relative z-10 flex w-full flex-col items-center">
+              <div className="relative flex h-[186px] sm:h-[208px] w-full max-w-[306px] items-end justify-center">
+                {/* Center bouquet sprite */}
+                <div
+                  ref={tulipWrapRef}
+                  className="relative z-10 flex items-end justify-center"
+                >
+                  <PixelTulip happy={accepted} onTap={handleTulipTap} />
+                </div>
+
+                {/* Left sleeping orange tabby tucked beneath left side blooms */}
+                <div className="absolute bottom-0 left-[6px] sm:left-[12px] z-20">
+                  <SleepingTabbyCat
+                    happy={accepted}
+                    onTap={(x, y) => handleCatTap(x, y, 7)}
+                  />
+                </div>
+
+                {/* Right standing & meowing orange tabby tucked beneath right side blooms */}
+                <div className="absolute bottom-0 right-[6px] sm:right-[12px] z-20">
+                  <StandingTabbyCat
+                    happy={accepted}
+                    onTap={(x, y) => handleCatTap(x, y, 12)}
+                  />
+                </div>
+              </div>
+
+              {/* Cozy pixel shelf/ground line grounding bouquet stems and cats */}
+              <div
+                aria-hidden="true"
+                className="relative flex w-full max-w-[306px] items-center justify-center"
+              >
+                <div className="h-[3px] w-full bg-[#2e1f27]" />
+                <div className="absolute top-[3px] h-[4px] w-full bg-[#ead0d8]" />
+              </div>
             </div>
 
             {/* 2. Message Text */}
-            <div className="relative z-10 mt-3 mb-5 flex flex-col items-center text-center">
+            <div className="relative z-10 mt-3 mb-4 flex flex-col items-center text-center">
               {!accepted ? (
                 <>
-                  <h1 className="font-pixel text-[15px] sm:text-[17px] leading-[1.65] text-[#2e1f27] [text-wrap:balance]">
-                    Can I be your bf?
+                  <h1 className="romantic-headline text-[38px] sm:text-[43px] leading-[1.18] tracking-[0.01em] text-[#3a1a28] [text-wrap:balance] px-1">
+                    Can I be your boyfriend?
                   </h1>
-                  <p className="font-vt text-[21px] leading-tight text-[#785967] min-h-[26px] mt-1.5">
+                  <p className="font-script text-[20px] sm:text-[22px] leading-snug text-[#785263] min-h-[26px] mt-1">
                     {hintText}
                   </p>
                 </>
               ) : (
-                <div className="animate-msg-pop flex flex-col items-center gap-2.5">
-                  <h1 className="font-pixel text-[15px] sm:text-[17px] leading-[1.7] text-[#c72c52] [text-wrap:balance]">
+                <div className="animate-msg-pop flex flex-col items-center gap-1.5">
+                  <h1 className="romantic-headline-rose text-[35px] sm:text-[40px] leading-[1.18] text-[#c72c52] [text-wrap:balance] px-1">
                     Yay! Best decision ever!{' '}
-                    <PixelHeartInline className="w-[18px] h-[18px] -translate-y-[2px]" />
+                    <PixelHeartInline className="w-[18px] h-[18px] -translate-y-[3px]" />
                   </h1>
-                  <p className="font-vt text-[23px] leading-snug text-[#604451]">
+                  <p className="font-script text-[20px] sm:text-[22px] leading-snug text-[#6b4857]">
                     tap the bouquet for more hearts
                   </p>
                 </div>
@@ -337,7 +380,7 @@ export default function App() {
                   type="button"
                   onClick={handleYes}
                   style={{ '--yes-scale': yesScale } as CSSProperties}
-                  className="pixel-btn pixel-btn-yes font-pixel min-h-[48px] min-w-[116px] px-5 py-3 text-[13px] leading-none text-[#1e3520] whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2e1f27]"
+                  className="pixel-btn pixel-btn-yes font-script min-h-[48px] min-w-[118px] px-6 py-2 text-[25px] leading-none text-[#1e3520] whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2e1f27]"
                 >
                   Yes
                 </button>
@@ -348,7 +391,7 @@ export default function App() {
                     ref={noBtnRef}
                     type="button"
                     onClick={handleNo}
-                    className="pixel-btn pixel-btn-no font-pixel min-h-[48px] min-w-[116px] px-5 py-3 text-[13px] leading-none text-[#4d3540] whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2e1f27]"
+                    className="pixel-btn pixel-btn-no font-script min-h-[48px] min-w-[118px] px-6 py-2 text-[25px] leading-none text-[#4d3540] whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2e1f27]"
                   >
                     {noLabel}
                   </button>
@@ -359,7 +402,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleReplay}
-                  className="font-vt text-[22px] text-[#785967] underline underline-offset-4 decoration-2 hover:text-[#2e1f27] min-h-[44px] px-4 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2e1f27]"
+                  className="font-script text-[22px] text-[#785263] underline underline-offset-4 decoration-1 hover:text-[#2e1f27] min-h-[44px] px-4 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2e1f27]"
                   style={{
                     touchAction: 'manipulation',
                     WebkitTapHighlightColor: 'transparent',
@@ -384,7 +427,7 @@ export default function App() {
                   transition: 'transform 160ms cubic-bezier(0.16, 1, 0.3, 1)',
                   zIndex: 30,
                 }}
-                className="pixel-btn pixel-btn-no font-pixel min-h-[48px] px-4 py-3 text-[11px] sm:text-[12px] leading-none text-[#4d3540] whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2e1f27]"
+                className="pixel-btn pixel-btn-no font-script min-h-[48px] px-5 py-2 text-[23px] sm:text-[25px] leading-none text-[#4d3540] whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2e1f27]"
               >
                 {noLabel}
               </button>
@@ -395,7 +438,7 @@ export default function App() {
 
       {/* Minimized state: flat taskbar button to restore */}
       {windowState === 'minimized' && (
-        <div className="fixed inset-x-0 bottom-6 flex justify-center px-4">
+        <div className="fixed inset-x-0 bottom-6 z-10 flex justify-center px-4">
           <button
             type="button"
             onClick={() => setWindowState('open')}
@@ -406,10 +449,10 @@ export default function App() {
             }}
           >
             <MiniTulipIcon className="w-6 h-6" />
-            <span className="font-pixel text-[12px] text-[#2e1f27] whitespace-nowrap">
+            <span className="font-script text-[22px] leading-none text-[#2e1f27] whitespace-nowrap pt-0.5">
               tulip.exe
             </span>
-            <span className="font-vt text-[20px] text-[#5c3f4c] whitespace-nowrap">
+            <span className="font-script text-[18px] leading-none text-[#5c3f4c] whitespace-nowrap">
               restore
             </span>
           </button>

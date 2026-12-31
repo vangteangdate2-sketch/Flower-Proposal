@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useRef, forwardRef } from 'react';
+import { type CSSProperties, useEffect, useImperativeHandle, useRef, forwardRef, useState } from 'react';
 
 const INK = '#2e1f27';
 
@@ -27,13 +27,6 @@ const SIDE_TULIP_STAMP: string[] = [
   '...ooo...',
 ];
 
-interface TulipColors {
-  W: string; // glint
-  h: string; // highlight
-  p: string; // primary petal
-  r: string; // shadow petal
-}
-
 const BLOOM_PALETTES = {
   heroRose: { W: '#fff0f4', h: '#ffa6bc', p: '#f45b7a', r: '#cc2f54' },
   blush: { W: '#fff5f8', h: '#ffd6e2', p: '#ff8fae', r: '#dc5b81' },
@@ -50,16 +43,29 @@ const LEAF_COLORS = {
 };
 
 const PAPER_COLORS = {
-  P: '#fff7ef', // bright cream paper
-  t: '#f2dac2', // warm kraft paper
-  w: '#d9b99b', // mid fold shadow
-  z: '#ba9472', // deep crease shadow
+  P: '#fff7ef',
+  t: '#f2dac2',
+  w: '#d9b99b',
+  z: '#ba9472',
 };
 
 const RIBBON_COLORS = {
-  R: '#ff85a8', // bright bow highlight
-  B: '#e8436f', // satin rose ribbon
-  D: '#a82246', // bow fold shadow
+  R: '#ff85a8',
+  B: '#e8436f',
+  D: '#a82246',
+};
+
+// Warm, earthy 16-bit Stardew Valley orange tabby palette
+const CAT_PALETTE: Record<string, string> = {
+  o: '#5a2e16', // warm dark brownish-orange outline
+  e: '#3d1e0e', // espresso eyes / closed sleep slits
+  D: '#a3491c', // deep rust tabby stripe & tail tip
+  T: '#cf6922', // terracotta tabby stripe
+  O: '#eb8f34', // classic Stardew marmalade orange
+  A: '#f5b656', // warm sunlit apricot highlight
+  L: '#fff1cf', // cream underbelly, muzzle, and paw tips
+  p: '#e88c7e', // earthy peach inner ear & tiny nose
+  d: '#b83c48', // open meow mouth
 };
 
 function buildBouquetGrid(): Array<{ x: number; y: number; fill: string }> {
@@ -109,10 +115,6 @@ function buildBouquetGrid(): Array<{ x: number; y: number; fill: string }> {
       }
     }
   }
-  // Soft inner corner scallops on back paper
-  plot(2, 12, '');
-  plot(W - 3, 12, '');
-  // Crisp empty corners
   grid[12][2] = null;
   grid[12][W - 3] = null;
   plot(3, 11, INK);
@@ -126,12 +128,11 @@ function buildBouquetGrid(): Array<{ x: number; y: number; fill: string }> {
   plot(29, 12, PAPER_COLORS.P);
   plot(30, 12, INK);
 
-  // 2. Back foliage fan (lush pixel leaves peeking out between blooms)
+  // 2. Back foliage fan
   const drawLeaf = (points: Array<[number, number, string]>) => {
     for (const [x, y, c] of points) plot(x, y, c);
   };
 
-  // Left outer leaf blade
   drawLeaf([
     [1, 6, INK], [2, 6, INK],
     [0, 7, INK], [1, 7, LEAF_COLORS.l], [2, 7, LEAF_COLORS.g], [3, 7, INK],
@@ -140,7 +141,6 @@ function buildBouquetGrid(): Array<{ x: number; y: number; fill: string }> {
     [2, 10, INK], [3, 10, LEAF_COLORS.s], [4, 10, INK],
   ]);
 
-  // Right outer leaf blade
   drawLeaf([
     [30, 6, INK], [31, 6, INK],
     [29, 7, INK], [30, 7, LEAF_COLORS.g], [31, 7, LEAF_COLORS.l], [32, 7, INK],
@@ -149,7 +149,6 @@ function buildBouquetGrid(): Array<{ x: number; y: number; fill: string }> {
     [28, 10, INK], [29, 10, LEAF_COLORS.s], [30, 10, INK],
   ]);
 
-  // Upper center-left & center-right leaf tufts peeking behind hero tulip
   drawLeaf([
     [10, 1, INK], [11, 2, INK], [9, 2, INK], [10, 2, LEAF_COLORS.l],
     [9, 3, INK], [10, 3, LEAF_COLORS.g], [11, 3, LEAF_COLORS.s],
@@ -168,16 +167,12 @@ function buildBouquetGrid(): Array<{ x: number; y: number; fill: string }> {
     plot(23, y, LEAF_COLORS.s);
   }
 
-  // 4. Back row of tulips (yellow left, peach/coral right, tall hero rose center)
-  const backButter: Record<string, string> = { ...BLOOM_PALETTES.butter };
-  const backCoral: Record<string, string> = { ...BLOOM_PALETTES.coral };
-  const heroRose: Record<string, string> = { ...BLOOM_PALETTES.heroRose };
+  // 4. Back row of tulips
+  stamp(5, 3, SIDE_TULIP_STAMP, { ...BLOOM_PALETTES.butter });
+  stamp(19, 3, SIDE_TULIP_STAMP, { ...BLOOM_PALETTES.coral });
+  stamp(11, 0, HERO_TULIP_STAMP, { ...BLOOM_PALETTES.heroRose });
 
-  stamp(5, 3, SIDE_TULIP_STAMP, backButter);
-  stamp(19, 3, SIDE_TULIP_STAMP, backCoral);
-  stamp(11, 0, HERO_TULIP_STAMP, heroRose);
-
-  // 5. Mid-bouquet greenery framing the front row of blooms
+  // 5. Mid-bouquet greenery framing the front row
   for (let x = 7; x <= 25; x++) {
     const mound = x >= 11 && x <= 21 ? 15 : 16;
     for (let y = mound; y <= 19; y++) {
@@ -188,26 +183,19 @@ function buildBouquetGrid(): Array<{ x: number; y: number; fill: string }> {
       }
     }
   }
-  // Cute leaf tips poking left and right above front blooms
   plot(10, 10, INK); plot(11, 10, LEAF_COLORS.l); plot(12, 10, INK);
   plot(20, 10, INK); plot(21, 10, LEAF_COLORS.l); plot(22, 10, INK);
 
-  // 6. Front row of tulips (blush left, crimson right, berry center)
-  const frontBlush: Record<string, string> = { ...BLOOM_PALETTES.blush };
-  const frontCrimson: Record<string, string> = { ...BLOOM_PALETTES.crimson };
-  const frontBerry: Record<string, string> = { ...BLOOM_PALETTES.berry };
+  // 6. Front row of tulips
+  stamp(2, 9, SIDE_TULIP_STAMP, { ...BLOOM_PALETTES.blush });
+  stamp(22, 9, SIDE_TULIP_STAMP, { ...BLOOM_PALETTES.crimson });
+  stamp(12, 9, SIDE_TULIP_STAMP, { ...BLOOM_PALETTES.berry });
 
-  stamp(2, 9, SIDE_TULIP_STAMP, frontBlush);
-  stamp(22, 9, SIDE_TULIP_STAMP, frontCrimson);
-  stamp(12, 9, SIDE_TULIP_STAMP, frontBerry);
-
-  // Small crisp dark leaves tucking into the paper collar lip
   for (let x = 4; x <= 28; x++) {
     if (grid[17][x] === null) {
       plot(x, 17, x % 2 === 0 ? LEAF_COLORS.g : LEAF_COLORS.s);
     }
   }
-  // Green leaf accents peeking cleanly over the top rim of the front wrap
   drawLeaf([
     [5, 16, INK], [6, 16, LEAF_COLORS.l], [7, 16, LEAF_COLORS.g], [8, 16, INK],
     [13, 16, INK], [14, 16, LEAF_COLORS.l], [15, 16, LEAF_COLORS.g], [16, 16, LEAF_COLORS.l], [17, 16, LEAF_COLORS.g], [18, 16, LEAF_COLORS.l], [19, 16, INK],
@@ -228,25 +216,19 @@ function buildBouquetGrid(): Array<{ x: number; y: number; fill: string }> {
     plot(19, y, LEAF_COLORS.g);
     plot(20, y, INK);
   }
-  // Crisp bottom cap on stems
-  for (let x = 12; x <= 20; x++) {
-    plot(x, 34, x === 12 || x === 20 ? '' : INK);
-  }
   grid[34][12] = null;
   grid[34][20] = null;
   for (let x = 13; x <= 19; x++) plot(x, 34, INK);
 
-  // 8. Front folded wrapping paper cone (tapers to waist at y=24, flares gently to skirt at y=30)
+  // 8. Front folded wrapping paper cone
   for (let y = 17; y <= 30; y++) {
     let x0: number;
     let x1: number;
     if (y <= 24) {
-      // Taper inward cleanly from y=17 (x=3..29) to y=24 (x=12..20)
       const t = (y - 17) / 7;
       x0 = Math.round(3 + t * 9);
       x1 = Math.round(29 - t * 9);
     } else {
-      // Skirt flares slightly from y=24 (x=12..20) to y=30 (x=10..22)
       const t = (y - 24) / 6;
       x0 = Math.round(12 - t * 2);
       x1 = Math.round(20 + t * 2);
@@ -254,19 +236,15 @@ function buildBouquetGrid(): Array<{ x: number; y: number; fill: string }> {
 
     for (let x = x0; x <= x1; x++) {
       const isEdge = x === x0 || x === x1 || y === 30;
-      const isTopLip =
-        y === 17 ||
-        (y === 18 && (x < 9 || x > 23));
+      const isTopLip = y === 17 || (y === 18 && (x < 9 || x > 23));
       if (isEdge || isTopLip) {
         plot(x, y, INK);
       } else {
-        // Diagonal overlapping paper fold shading
         const diagFold = x - (y - 17) * 0.9;
         const isRightFlap = x > 16 + (24 - y) * 0.35;
         if (y === 18 || (y <= 20 && x <= x0 + 2)) {
           plot(x, y, PAPER_COLORS.P);
         } else if (y >= 24) {
-          // Bottom skirt subtle pleats
           if (x <= x0 + 1 || x >= x1 - 1) {
             plot(x, y, PAPER_COLORS.w);
           } else if (x === 16 || x === 14 || x === 18) {
@@ -285,7 +263,6 @@ function buildBouquetGrid(): Array<{ x: number; y: number; fill: string }> {
     }
   }
 
-  // Diagonal front V-fold crisp crease lines so it reads like real folded bouquet paper
   for (let i = 0; i < 6; i++) {
     plot(8 + i, 18 + i, INK);
     if (i < 5) plot(9 + i, 18 + i, PAPER_COLORS.P);
@@ -296,29 +273,18 @@ function buildBouquetGrid(): Array<{ x: number; y: number; fill: string }> {
   plot(20, 20, PAPER_COLORS.z);
   plot(19, 21, PAPER_COLORS.z);
 
-  // Subtle flat rim connecting front left & right edges slightly lower in center
   plot(10, 18, INK);
   plot(11, 18, INK);
-  plot(12, 18, PAPER_COLORS.P);
-  plot(13, 18, PAPER_COLORS.P);
-  plot(14, 18, PAPER_COLORS.P);
-  plot(15, 18, PAPER_COLORS.P);
-  plot(16, 18, PAPER_COLORS.P);
-  plot(17, 18, PAPER_COLORS.P);
-  plot(18, 18, PAPER_COLORS.P);
-  plot(19, 18, PAPER_COLORS.P);
-  plot(20, 18, PAPER_COLORS.P);
+  for (let x = 12; x <= 20; x++) plot(x, 18, PAPER_COLORS.P);
   plot(21, 18, INK);
   plot(22, 18, INK);
 
-  // 9. Cute satin ribbon belt & plump bow tied at the waist (y=22..29)
-  // Horizontal ribbon wrap across waist
+  // 9. Cute satin ribbon belt & plump bow
   for (let x = 11; x <= 21; x++) {
     plot(x, 23, INK);
     plot(x, 24, RIBBON_COLORS.B);
     plot(x, 25, INK);
   }
-  // Ribbon tails hanging below bow
   const bowStamp: string[] = [
     '..oo...oo..',
     '.oRRo.oRRo.',
@@ -412,6 +378,332 @@ const HEART_RECTS = renderGrid(HEART_GRID, {
   r: '#d6385b',
 });
 
+// ------------------------------------------------------------
+// Left Cat: Stardew Valley Curled Sleeping Orange Tabby (22x15)
+// ------------------------------------------------------------
+const SLEEPING_CAT_BODY: string[] = [
+  '......................',
+  '......................',
+  '.............oo..oo...',
+  '............oApo.oApo.',
+  '.....ooooo..oOOTooOOo.',
+  '...ooAOOAToooOATOAToo.',
+  '..oOOTAAOATOoOAOAAAOo.',
+  '.oOOTOOTOOATOOeAOeAOo.',
+  '.oODTOOTOOOOLOAApLLLo.',
+  'oOODOTOOOTOOLLLLLLLOo.',
+  'oODDDTTDDOOLLLLLLOOo..',
+  '.oODDOTTDDOOOOOOOoo...',
+  '..ooDDTTOOOLLLLLoo....',
+  '....ooODTTOOOOOo......',
+  '......ooooooooo.......',
+];
+
+const SLEEPING_CAT_EAR_TWITCH: string[] = [
+  '......................',
+  '.............o........',
+  '............oAo.......',
+  '............opo.......',
+  '......................',
+  '......................',
+  '......................',
+  '......................',
+  '......................',
+  '......................',
+  '......................',
+  '......................',
+  '......................',
+  '......................',
+  '......................',
+];
+
+const SLEEPING_CAT_RECTS = renderGrid(SLEEPING_CAT_BODY, CAT_PALETTE);
+const SLEEPING_EAR_RECTS = renderGrid(SLEEPING_CAT_EAR_TWITCH, CAT_PALETTE);
+
+// Tiny pixel "Z" glyph (4x4)
+const Z_GLYPH: string[] = [
+  'oooo',
+  '..o.',
+  '.o..',
+  'oooo',
+];
+const Z_RECTS = renderGrid(Z_GLYPH, { o: '#8c5a3c' });
+
+// ------------------------------------------------------------
+// Right Cat: Stardew Valley Standing & Meowing Orange Tabby (22x17)
+// ------------------------------------------------------------
+const STANDING_CAT_IDLE: string[] = [
+  '......................',
+  '..oo...oo.............',
+  '.oApo.oApo............',
+  '.oOAToOAOo............',
+  'oAATOTAAOOo...........',
+  'oOAeAAOeAOo...........',
+  'oOALpLLLOOo...........',
+  '.oLLLLLoooooooo.......',
+  '..ooOOATOOATOOAo......',
+  '...oOOTOOOTOOOTOOo....',
+  '...oODTOODTOODTOOo....',
+  '...oODLLLLLLLLODDo....',
+  '...oOOoOOoooOOoOOo....',
+  '...oTOoOOo.oTOoOOo....',
+  '...oDOoTOo.oDOoTOo....',
+  '...oLLoLLo.oLLoLLo....',
+  '...ooo.ooo.ooo.ooo....',
+];
+
+const STANDING_CAT_MEOW: string[] = [
+  '......................',
+  '..oo...oo.............',
+  '.oApo.oApo............',
+  '.oOAToOAOo............',
+  'oAATOTAAOOo...........',
+  'oOAeAAOeAOo...........',
+  'oOALdLLpOOo...........',
+  '.oLLLLLoooooooo.......',
+  '..ooOOATOOATOOAo......',
+  '...oOOTOOOTOOOTOOo....',
+  '...oODTOODTOODTOOo....',
+  '...oODLLLLLLLLODDo....',
+  '...oOOoOOoooOOoOOo....',
+  '...oTOoOOo.oTOoOOo....',
+  '...oDOoTOo.oDOoTOo....',
+  '...oLLoLLo.oLLoLLo....',
+  '...ooo.ooo.ooo.ooo....',
+];
+
+const STANDING_CAT_TAIL: string[] = [
+  '......................',
+  '.................oo...',
+  '................oDDo..',
+  '.................oTDo.',
+  '..................oTOo',
+  '..................oOOo',
+  '.................oTOo.',
+  '................oOOo..',
+  '...............oTOo...',
+  '...............oo.....',
+  '......................',
+  '......................',
+  '......................',
+  '......................',
+  '......................',
+  '......................',
+  '......................',
+];
+
+const STANDING_IDLE_RECTS = renderGrid(STANDING_CAT_IDLE, CAT_PALETTE);
+const STANDING_MEOW_RECTS = renderGrid(STANDING_CAT_MEOW, CAT_PALETTE);
+const STANDING_TAIL_RECTS = renderGrid(STANDING_CAT_TAIL, CAT_PALETTE);
+
+interface SleepingCatProps {
+  happy: boolean;
+  onTap: (x: number, y: number) => void;
+}
+
+export function SleepingTabbyCat({ happy, onTap }: SleepingCatProps) {
+  const btnRef = useRef<HTMLButtonElement | null>(null);
+  const [snuggling, setSnuggling] = useState(false);
+
+  const handleClick = () => {
+    setSnuggling(false);
+    // Retrigger stretch/snuggle animation cleanly
+    requestAnimationFrame(() => setSnuggling(true));
+    const rect = btnRef.current?.getBoundingClientRect();
+    if (rect) {
+      onTap(rect.left + rect.width / 2, rect.top + rect.height * 0.28);
+    }
+  };
+
+  return (
+    <button
+      ref={btnRef}
+      type="button"
+      onClick={handleClick}
+      onAnimationEnd={() => setSnuggling(false)}
+      aria-label="Tap the sleeping orange cat to make it snuggle"
+      className="relative flex flex-col items-center justify-end min-w-[48px] min-h-[48px] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2e1f27] group shrink-0"
+      style={{
+        touchAction: 'manipulation',
+        WebkitTapHighlightColor: 'transparent',
+      }}
+    >
+      {/* Floating tiny pixel Zzz particles */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-5 left-7 sm:left-8 flex items-end"
+      >
+        <svg
+          viewBox="0 0 4 4"
+          shapeRendering="crispEdges"
+          className="pixel-art animate-zzz-1 w-2.5 h-2.5 sm:w-3 sm:h-3"
+        >
+          {Z_RECTS.map((r, i) => (
+            <rect key={i} x={r.x} y={r.y} width="1" height="1" fill={r.fill} />
+          ))}
+        </svg>
+        <svg
+          viewBox="0 0 4 4"
+          shapeRendering="crispEdges"
+          className="pixel-art animate-zzz-2 w-2 h-2 sm:w-2.5 sm:h-2.5 -ml-0.5 mb-2"
+        >
+          {Z_RECTS.map((r, i) => (
+            <rect key={i} x={r.x} y={r.y} width="1" height="1" fill={r.fill} />
+          ))}
+        </svg>
+      </div>
+
+      {/* Tiny sleepy heart sparkle when tapped or celebrating */}
+      {(happy || snuggling) && (
+        <svg
+          viewBox="0 0 7 7"
+          shapeRendering="crispEdges"
+          aria-hidden="true"
+          className="pixel-art sparkle-2 pointer-events-none absolute -top-4 left-2 w-3.5 h-3.5"
+        >
+          {HEART_RECTS.map((r, i) => (
+            <rect key={i} x={r.x} y={r.y} width="1" height="1" fill={r.fill} />
+          ))}
+        </svg>
+      )}
+
+      {/* Stardew Valley curled sleeping orange tabby sprite (22x15) */}
+      <svg
+        viewBox="0 0 22 15"
+        shapeRendering="crispEdges"
+        role="img"
+        aria-label="Cute curled sleeping orange tabby pixel cat"
+        className={`pixel-art overflow-visible w-[76px] h-[52px] sm:w-[84px] sm:h-[57px] select-none ${
+          snuggling ? 'animate-cat-snuggle' : 'animate-cat-breathe'
+        }`}
+      >
+        {SLEEPING_CAT_RECTS.map((r, i) => (
+          <rect key={i} x={r.x} y={r.y} width="1" height="1" fill={r.fill} />
+        ))}
+        <g className="animate-cat-ear-twitch">
+          {SLEEPING_EAR_RECTS.map((r, i) => (
+            <rect key={i} x={r.x} y={r.y} width="1" height="1" fill={r.fill} />
+          ))}
+        </g>
+      </svg>
+    </button>
+  );
+}
+
+interface StandingCatProps {
+  happy: boolean;
+  onTap: (x: number, y: number) => void;
+}
+
+export function StandingTabbyCat({ happy, onTap }: StandingCatProps) {
+  const btnRef = useRef<HTMLButtonElement | null>(null);
+  const [meowing, setMeowing] = useState(false);
+  const [hopping, setHopping] = useState(false);
+  const [bubbleKey, setBubbleKey] = useState(0);
+  const [bubbleText, setBubbleText] = useState<'meow!' | 'mew~' | '♥'>('meow!');
+  const timeoutRef = useRef<number | null>(null);
+  const meowCycleRef = useRef<number>(0);
+
+  const triggerMeow = (label?: 'meow!' | 'mew~' | '♥') => {
+    const seq: Array<'meow!' | 'mew~' | '♥'> = ['meow!', 'mew~', '♥'];
+    const chosen = label ?? seq[meowCycleRef.current++ % seq.length];
+    setBubbleText(chosen);
+    setMeowing(true);
+    setBubbleKey((k) => k + 1);
+    setHopping(false);
+    requestAnimationFrame(() => setHopping(true));
+    if (timeoutRef.current !== null) {
+      window.clearTimeout(timeoutRef.current);
+    }
+    timeoutRef.current = window.setTimeout(() => {
+      setMeowing(false);
+    }, 1300);
+  };
+
+  // Gentle periodic idle meow loop
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      triggerMeow(happy ? '♥' : undefined);
+    }, happy ? 3100 : 4400);
+    return () => {
+      window.clearInterval(interval);
+      if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current);
+    };
+  }, [happy]);
+
+  const handleClick = () => {
+    triggerMeow();
+    const rect = btnRef.current?.getBoundingClientRect();
+    if (rect) {
+      onTap(rect.left + rect.width * 0.45, rect.top + rect.height * 0.25);
+    }
+  };
+
+  const activeBody = meowing ? STANDING_MEOW_RECTS : STANDING_IDLE_RECTS;
+
+  return (
+    <button
+      ref={btnRef}
+      type="button"
+      onClick={handleClick}
+      onAnimationEnd={() => setHopping(false)}
+      aria-label="Tap the standing orange cat to hear it meow"
+      className="relative flex flex-col items-center justify-end min-w-[48px] min-h-[48px] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2e1f27] group shrink-0"
+      style={{
+        touchAction: 'manipulation',
+        WebkitTapHighlightColor: 'transparent',
+      }}
+    >
+      {/* Cute pixel speech bubble popping during meow / tap */}
+      {meowing && (
+        <span
+          key={bubbleKey}
+          aria-hidden="true"
+          className="animate-bubble-pop pointer-events-none absolute -top-7 left-0 flex items-center justify-center border-2 border-[#5a2e16] bg-[#fffaf0] px-1.5 py-0.5 leading-none shadow-[2px_2px_0_#5a2e16] z-20"
+        >
+          {bubbleText === '♥' ? (
+            <svg
+              viewBox="0 0 7 7"
+              shapeRendering="crispEdges"
+              className="pixel-art w-3 h-3"
+            >
+              {HEART_RECTS.map((r, i) => (
+                <rect key={i} x={r.x} y={r.y} width="1" height="1" fill={r.fill} />
+              ))}
+            </svg>
+          ) : (
+            <span className="font-script text-[16px] text-[#5a2e16] leading-none whitespace-nowrap px-0.5">
+              {bubbleText}
+            </span>
+          )}
+          {/* Tiny pixel tail pointing down toward the cat */}
+          <span className="absolute -bottom-[5px] left-2.5 h-1.5 w-1.5 rotate-45 border-r-2 border-b-2 border-[#5a2e16] bg-[#fffaf0]" />
+        </span>
+      )}
+
+      {/* Stardew Valley standing orange tabby sprite (22x17) */}
+      <svg
+        viewBox="0 0 22 17"
+        shapeRendering="crispEdges"
+        role="img"
+        aria-label="Cute standing orange tabby pixel cat facing the bouquet"
+        className={`pixel-art overflow-visible w-[76px] h-[59px] sm:w-[84px] sm:h-[65px] select-none ${
+          hopping ? 'animate-cat-meow-hop' : ''
+        }`}
+      >
+        <g className="animate-cat-tail-wag">
+          {STANDING_TAIL_RECTS.map((r, i) => (
+            <rect key={i} x={r.x} y={r.y} width="1" height="1" fill={r.fill} />
+          ))}
+        </g>
+        {activeBody.map((r, i) => (
+          <rect key={i} x={r.x} y={r.y} width="1" height="1" fill={r.fill} />
+        ))}
+      </svg>
+    </button>
+  );
+}
+
 interface PixelTulipProps {
   happy: boolean;
   onTap: () => void;
@@ -423,7 +715,7 @@ export function PixelTulip({ happy, onTap }: PixelTulipProps) {
       type="button"
       onClick={onTap}
       aria-label="Tap the tulip bouquet"
-      className="relative flex flex-col items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2e1f27] rounded-none cursor-pointer group"
+      className="relative flex flex-col items-center justify-end focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2e1f27] rounded-none cursor-pointer group shrink-0"
       style={{
         touchAction: 'manipulation',
         WebkitTapHighlightColor: 'transparent',
@@ -452,7 +744,7 @@ export function PixelTulip({ happy, onTap }: PixelTulipProps) {
           </svg>
           <svg
             viewBox="0 0 7 7"
-            className="pixel-art sparkle-3 absolute -top-2 right-8 w-5 h-5 sm:w-6 sm:h-6"
+            className="pixel-art sparkle-3 absolute -top-2 right-7 w-5 h-5 sm:w-6 sm:h-6"
             shapeRendering="crispEdges"
           >
             {HEART_RECTS.map((r, i) => (
@@ -465,7 +757,7 @@ export function PixelTulip({ happy, onTap }: PixelTulipProps) {
       {/* Lush 6-tulip pixel bouquet sprite */}
       <svg
         viewBox="0 0 33 35"
-        className={`pixel-art w-[178px] h-[189px] sm:w-[202px] sm:h-[214px] select-none transition-transform duration-150 group-active:scale-95 ${
+        className={`pixel-art overflow-visible w-[172px] h-[182px] sm:w-[192px] sm:h-[204px] select-none transition-transform duration-150 group-active:scale-95 ${
           happy ? 'animate-tulip-happy' : 'animate-tulip-idle'
         }`}
         shapeRendering="crispEdges"
@@ -483,14 +775,6 @@ export function PixelTulip({ happy, onTap }: PixelTulipProps) {
           />
         ))}
       </svg>
-
-      {/* Pixel ground shadow beneath the bouquet stems */}
-      <div
-        aria-hidden="true"
-        className={`h-[6px] w-[96px] sm:w-[110px] mt-0.5 bg-[#2e1f27] ${
-          happy ? 'animate-shadow-happy' : 'animate-shadow-idle'
-        }`}
-      />
     </button>
   );
 }
@@ -744,3 +1028,87 @@ export const HeartConfettiCanvas = forwardRef<HeartConfettiHandle>(
     );
   }
 );
+
+// ------------------------------------------------------------
+// Falling pixel tulip raindrops for the cozy pastel background
+// ------------------------------------------------------------
+const RAIN_TULIP_GRID: string[] = [
+  '.o.o.o.',
+  'opopopo',
+  'ohppppo',
+  '.opppr.',
+  '..ogo..',
+  '.o.g.o.',
+  '.ogggo.',
+  '...o...',
+];
+
+const RAIN_PALETTES = [
+  { o: '#7a4557', h: '#ffd6e2', p: '#ff8fab', r: '#e05a7e', g: '#5db868' }, // blush pink
+  { o: '#7a3b48', h: '#ffb8c9', p: '#f45b7a', r: '#c93458', g: '#4da858' }, // rose strawberry
+  { o: '#7d5a3b', h: '#fff4ba', p: '#ffd166', r: '#e6a635', g: '#63b868' }, // buttercream yellow
+  { o: '#7a423e', h: '#ffd2c4', p: '#ff8a78', r: '#de5246', g: '#5db868' }, // warm coral
+  { o: '#7a485e', h: '#ffe0ea', p: '#ffabc2', r: '#e67898', g: '#69c273' }, // soft petal pink
+];
+
+const RAIN_DROPS = [
+  { left: 3, size: 22, dur: 9.2, delay: -1.4, sway: 18, opacity: 0.58, pal: 0 },
+  { left: 10, size: 18, dur: 11.4, delay: -6.2, sway: -14, opacity: 0.45, pal: 2 },
+  { left: 17, size: 24, dur: 8.6, delay: -3.5, sway: 22, opacity: 0.62, pal: 1 },
+  { left: 24, size: 17, dur: 12.2, delay: -8.1, sway: -16, opacity: 0.42, pal: 4 },
+  { left: 31, size: 20, dur: 9.8, delay: -2.0, sway: 14, opacity: 0.52, pal: 3 },
+  { left: 38, size: 18, dur: 10.6, delay: -5.4, sway: -20, opacity: 0.44, pal: 0 },
+  { left: 45, size: 21, dur: 8.9, delay: -7.3, sway: 16, opacity: 0.48, pal: 2 },
+  { left: 52, size: 16, dur: 11.8, delay: -0.9, sway: -12, opacity: 0.4, pal: 4 },
+  { left: 59, size: 23, dur: 9.4, delay: -4.2, sway: 20, opacity: 0.56, pal: 1 },
+  { left: 66, size: 19, dur: 10.9, delay: -9.5, sway: -18, opacity: 0.46, pal: 3 },
+  { left: 73, size: 22, dur: 8.4, delay: -2.8, sway: 16, opacity: 0.6, pal: 0 },
+  { left: 80, size: 17, dur: 12.0, delay: -6.8, sway: -14, opacity: 0.44, pal: 2 },
+  { left: 87, size: 24, dur: 9.1, delay: -3.9, sway: 22, opacity: 0.62, pal: 1 },
+  { left: 93, size: 19, dur: 10.4, delay: -7.7, sway: -18, opacity: 0.5, pal: 4 },
+  { left: 6, size: 16, dur: 12.6, delay: -5.0, sway: 12, opacity: 0.38, pal: 3 },
+  { left: 28, size: 21, dur: 10.1, delay: -9.1, sway: -20, opacity: 0.5, pal: 1 },
+  { left: 69, size: 17, dur: 11.5, delay: -1.7, sway: 14, opacity: 0.42, pal: 4 },
+  { left: 96, size: 20, dur: 9.6, delay: -4.8, sway: -16, opacity: 0.48, pal: 0 },
+];
+
+const RAIN_RECTS_BY_PAL = RAIN_PALETTES.map((pal) => renderGrid(RAIN_TULIP_GRID, pal));
+
+export function TulipRainBackdrop({ happy }: { happy: boolean }) {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+    >
+      {RAIN_DROPS.map((drop, i) => {
+        const rects = RAIN_RECTS_BY_PAL[drop.pal];
+        const speedMult = happy ? 0.72 : 1;
+        const opacityBoost = happy ? Math.min(drop.opacity + 0.14, 0.78) : drop.opacity;
+        return (
+          <svg
+            key={i}
+            viewBox="0 0 7 8"
+            shapeRendering="crispEdges"
+            className="pixel-art animate-tulip-rain absolute top-0"
+            style={
+              {
+                left: `${drop.left}%`,
+                width: `${drop.size}px`,
+                height: `${Math.round(drop.size * (8 / 7))}px`,
+                '--drop-duration': `${(drop.dur * speedMult).toFixed(2)}s`,
+                '--drop-delay': `${drop.delay}s`,
+                '--drop-sway': `${drop.sway}px`,
+                '--drop-opacity': `${opacityBoost}`,
+              } as CSSProperties
+            }
+          >
+            {rects.map((r, j) => (
+              <rect key={j} x={r.x} y={r.y} width="1" height="1" fill={r.fill} />
+            ))}
+          </svg>
+        );
+      })}
+    </div>
+  );
+}
+
